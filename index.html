@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>跳动的爱心 - 母亲节快乐</title>
+    <style>
+        body {
+            background-color: #FFF0F5;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .message {
+            color: #FF69B4;
+            font-family: "Arial", "Helvetica", sans-serif;
+            font-size: 32px;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px rgba(255, 105, 180, 0.7);
+            text-align: center;
+            padding: 0 20px;
+            font-weight: bold;
+        }
+        canvas {
+            border: 1px solid #FFB6C1;
+            background: #FFF0F5;
+        }
+    </style>
+</head>
+<body>
+    <div class="message">DEAR MOM~I LOVE YOU!</div>
+    <canvas id="heartCanvas"></canvas>
+
+    <script>
+        // 常量定义
+        const CANVAS_WIDTH = 840;
+        const CANVAS_HEIGHT = 680;
+        const CANVAS_CENTER_X = CANVAS_WIDTH / 2;
+        const CANVAS_CENTER_Y = CANVAS_HEIGHT / 2;
+        const IMAGE_ENLARGE = 11;
+        const HEART_COLOR = "#FF69B4";
+        const SPEED_RATIO = 0.25;
+        const FRAME_COUNT = 20; // 动画总帧数
+        
+        // 各种语言的"妈妈"和"爱"
+        const LOVE_WORDS = [
+            // 爱
+            "爱", "Love", "Amor", "爱する", "Любовь", "Liebe", 
+            "Cinta", "Αγάπη", "प्रेम", "사랑", "Miłość", "Amour",
+            " kärlek", "Amore", "אוהב", "حب", "မေတ္တာ", " yêu",
+            "Liefde", "Armastus", "Mīlestība", "Aşk", "स्नेह", "Pyar",
+            // 妈妈
+            "妈妈", "Mom", "Mama", "Мама", "แม่", "Mère",
+            " Mutter", "Madre", "Мати", "어머니", "母亲", "妈咪",
+            "Mamma", "Maman", "Amma", "Ana", "Em", "Ibu",
+            "Māma", "Mami", "Máma", "Maman", "Мама", "Mamá"
+        ];
+
+        // 获取画布并设置
+        const canvas = document.getElementById('heartCanvas');
+        canvas.width = CANVAS_WIDTH;
+        canvas.height = CANVAS_HEIGHT;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            alert('您的浏览器不支持Canvas，无法显示动画');
+        }
+
+        // 爱心参数方程
+        function heartFunction(t) {
+            const x = 17 * Math.pow(Math.sin(t), 3);
+            const y = -(16 * Math.cos(t) - 5 * Math.cos(2 * t) - 3 * Math.cos(3 * t) - Math.cos(4 * t));
+            
+            // 坐标转换
+            return {
+                x: Math.floor(x * IMAGE_ENLARGE + CANVAS_CENTER_X),
+                y: Math.floor(y * IMAGE_ENLARGE + CANVAS_CENTER_Y)
+            };
+        }
+
+
+
+        class FloatingText {
+            constructor() {
+                this.texts = [];
+            }
+            
+            // 添加新的浮动文字
+            addText() {
+                const text = LOVE_WORDS[Math.floor(Math.random() * LOVE_WORDS.length)];
+                const angle = Math.random() * Math.PI * 2;
+                const distance = 80 + Math.random() * 100; // 增加扩散范围
+                const x = CANVAS_CENTER_X + Math.cos(angle) * distance;
+                const y = CANVAS_CENTER_Y + Math.sin(angle) * distance;
+                
+                this.texts.push({
+                    text,
+                    x,
+                    y,
+                    vx: Math.cos(angle) * 3, // 增加初始速度
+                    vy: Math.sin(angle) * 3, // 增加初始速度
+                    alpha: 1,
+                    size: 16 + Math.random() * 12,
+                    life: 120 + Math.random() * 60 // 停留时间增加一倍
+                });
+            }
+            
+            // 更新所有文字
+            update() {
+                this.texts = this.texts.filter(text => {
+                    text.x += text.vx;
+                    text.y += text.vy;
+                    text.vy -= 0.05; // 上升效果
+                    text.alpha -= 1 / text.life;
+                    text.life--;
+                    
+                    return text.life > 0 && text.alpha > 0;
+                });
+            }
+            
+            // 渲染所有文字
+            render() {
+                this.texts.forEach(text => {
+                    ctx.save();
+                    ctx.globalAlpha = text.alpha;
+                    ctx.fillStyle = HEART_COLOR;
+                    ctx.font = `${text.size}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    
+                    // 添加文字阴影效果
+                    ctx.shadowColor = 'rgba(255, 105, 180, 0.7)';
+                    ctx.shadowBlur = 5;
+                    
+                    ctx.fillText(text.text, text.x, text.y);
+                    ctx.restore();
+                });
+            }
+        }
+
+        class Heart {
+            constructor() {
+                this.heartPath = [];          // 爱心轮廓路径
+                this.glowIntensity = 0;       // 光芒强度
+                this.glowSteps = [];          // 光芒步长
+                this.lastBeatFrame = -100;    // 上次跳动的帧
+                this.floatingText = new FloatingText();
+                
+                this.initHeartPath();
+                this.initGlowSteps();
+            }
+
+            // 初始化爱心轮廓路径
+            initHeartPath() {
+                for (let t = 0; t <= 2 * Math.PI; t += 0.01) {
+                    const {x, y} = heartFunction(t);
+                    this.heartPath.push({x, y});
+                }
+            }
+
+            // 初始化光芒步长
+            initGlowSteps() {
+                for (let i = 0; i < 10; i++) {
+                    this.glowSteps.push(i * 0.1);
+                }
+            }
+
+            // 计算跳动缩放比例
+            getScale(frame) {
+                const progress = (frame % FRAME_COUNT) / FRAME_COUNT;
+                return 1 + 0.1 * Math.sin(progress * Math.PI * 2);
+            }
+
+            // 计算光芒强度
+            getGlowIntensity(frame) {
+                const progress = (frame % FRAME_COUNT) / FRAME_COUNT;
+                return 0.5 + 0.5 * Math.sin(progress * Math.PI * 2);
+            }
+
+            // 渲染当前帧
+            render(frame) {
+                const scale = this.getScale(frame);
+                const glowIntensity = this.getGlowIntensity(frame);
+                
+                // 检测心跳峰值，触发文字效果
+                const frameIndex = Math.round(frame % FRAME_COUNT);
+                if (frameIndex === 5 && frame - this.lastBeatFrame > 15) {
+                    this.lastBeatFrame = frame;
+                    // 在心跳时添加更多文字
+                    for (let i = 0; i < 6; i++) {
+                        setTimeout(() => this.floatingText.addText(), i * 50);
+                    }
+                }
+                
+                // 更新浮动文字
+                this.floatingText.update();
+                
+                // 保存当前状态
+                ctx.save();
+                
+                // 移动到中心并应用缩放
+                ctx.translate(CANVAS_CENTER_X, CANVAS_CENTER_Y);
+                ctx.scale(scale, scale);
+                ctx.translate(-CANVAS_CENTER_X, -CANVAS_CENTER_Y);
+                
+                // 绘制光芒效果
+                this.glowSteps.forEach((step, index) => {
+                    const alpha = glowIntensity * (1 - step) * 0.3;
+                    const blurSize = 5 + step * 20;
+                    
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    
+                    // 创建径向渐变
+                    const gradient = ctx.createRadialGradient(
+                        CANVAS_CENTER_X, CANVAS_CENTER_Y, 0,
+                        CANVAS_CENTER_X, CANVAS_CENTER_Y, 200
+                    );
+                    gradient.addColorStop(0, HEART_COLOR);
+                    gradient.addColorStop(1, 'transparent');
+                    
+                    ctx.fillStyle = gradient;
+                    
+                    // 绘制爱心形状
+                    ctx.beginPath();
+                    this.heartPath.forEach((point, i) => {
+                        if (i === 0) {
+                            ctx.moveTo(point.x, point.y);
+                        } else {
+                            ctx.lineTo(point.x, point.y);
+                        }
+                    });
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    ctx.restore();
+                });
+                
+                // 绘制主体爱心
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = HEART_COLOR;
+                ctx.beginPath();
+                this.heartPath.forEach((point, i) => {
+                    if (i === 0) {
+                        ctx.moveTo(point.x, point.y);
+                    } else {
+                        ctx.lineTo(point.x, point.y);
+                    }
+                });
+                ctx.closePath();
+                ctx.fill();
+                
+                // 恢复状态
+                ctx.restore();
+                
+                // 渲染浮动文字
+                this.floatingText.render();
+            }
+        }
+
+        // 动画循环
+        function animate(heart, currentFrame = 0) {
+            if (!ctx) return;
+            
+            // 清除画布
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            
+            // 渲染当前帧
+            heart.render(currentFrame);
+            
+            // 下一帧
+            requestAnimationFrame(() => {
+                animate(heart, currentFrame + SPEED_RATIO);
+            });
+        }
+
+        // 初始化并启动
+        try {
+            const heart = new Heart();
+            animate(heart);
+            
+            // 让文字也有轻微的跳动效果，与爱心动画呼应
+            const message = document.querySelector('.message');
+            let textFrame = 0;
+            setInterval(() => {
+                textFrame += SPEED_RATIO;
+                const scale = 1 + 0.03 * Math.sin(textFrame * 0.5);
+                message.style.transform = `scale(${scale})`;
+            }, 50);
+        } catch (error) {
+            console.error('动画初始化失败:', error);
+            alert('动画加载失败，请刷新页面重试');
+        }
+    </script>
+</body>
+</html>
